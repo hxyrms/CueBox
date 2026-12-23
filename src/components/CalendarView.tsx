@@ -1,51 +1,30 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { formatDateKey, SCENE_MAP } from '../constants/scenes';
+import { SCENE_MAP } from '../constants/scenes';
+import {
+  formatDateKey,
+  formatFriendlyTime,
+  inferItemDateKey,
+  parseDateKey,
+  WEEKDAYS,
+} from '../lib/dateUtils';
 import type { FocusSession, SparkItem } from '../types';
 import { SceneIcon } from './SceneIcon';
 
 interface CalendarViewProps {
   items: SparkItem[];
   sessions: FocusSession[];
+  selectedDateKey?: string;
+  onSelectDateKey?: (dateKey: string) => void;
   onOpenDetail: (item: SparkItem) => void;
-  onOpenCaptureForDate: (dateLabel: string) => void;
-}
-
-const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-
-function inferDateKey(item: SparkItem, today: Date): string {
-  const text = `${item.timeText || ''} ${item.expiresText || ''}`;
-  const fullMatch = text.match(/(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})/);
-  if (fullMatch) {
-    return `${fullMatch[1]}-${fullMatch[2].padStart(2, '0')}-${fullMatch[3].padStart(2, '0')}`;
-  }
-  const mdMatch = text.match(/(\d{1,2})月(\d{1,2})日?/);
-  if (mdMatch) {
-    return `${today.getFullYear()}-${mdMatch[1].padStart(2, '0')}-${mdMatch[2].padStart(2, '0')}`;
-  }
-  if (/(今天|今日|今晚|现已|进行中)/.test(text)) {
-    return formatDateKey(today);
-  }
-  if (/(明天|明日)/.test(text)) {
-    return formatDateKey(new Date(today.getTime() + 86_400_000));
-  }
-  if (/(后天)/.test(text)) {
-    return formatDateKey(new Date(today.getTime() + 86_400_000 * 2));
-  }
-  const weekMatch = text.match(/周([一二三四五六日天])/);
-  if (weekMatch) {
-    const map: Record<string, number> = { 日: 0, 天: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6 };
-    const targetDay = map[weekMatch[1]];
-    let diff = targetDay - today.getDay();
-    if (diff < 0) diff += 7;
-    return formatDateKey(new Date(today.getTime() + diff * 86_400_000));
-  }
-  return formatDateKey(new Date(item.createdAtMs));
+  onOpenCaptureForDate: (dateKey: string) => void;
 }
 
 export function CalendarView({
   items,
   sessions,
+  selectedDateKey,
+  onSelectDateKey,
   onOpenDetail,
   onOpenCaptureForDate,
 }: CalendarViewProps) {
@@ -54,13 +33,31 @@ export function CalendarView({
 
   const [cursorYear, setCursorYear] = useState(today.getFullYear());
   const [cursorMonth, setCursorMonth] = useState(today.getMonth());
-  const [selectedKey, setSelectedKey] = useState(todayKey);
+  const [internalSelectedKey, setInternalSelectedKey] = useState(selectedDateKey || todayKey);
+
+  const selectedKey = selectedDateKey || internalSelectedKey;
+
+  useEffect(() => {
+    if (selectedDateKey) {
+      const d = parseDateKey(selectedDateKey);
+      if (d) {
+        setCursorYear(d.getFullYear());
+        setCursorMonth(d.getMonth());
+      }
+      setInternalSelectedKey(selectedDateKey);
+    }
+  }, [selectedDateKey]);
+
+  const setSelectedKey = (key: string) => {
+    setInternalSelectedKey(key);
+    onSelectDateKey?.(key);
+  };
 
   const itemsByDate = useMemo(() => {
     const map = new Map<string, SparkItem[]>();
     items.forEach((item) => {
       if (item.status === 'archived') return;
-      const key = inferDateKey(item, today);
+      const key = inferItemDateKey(item, today);
       const list = map.get(key) || [];
       list.push(item);
       map.set(key, list);
@@ -223,7 +220,7 @@ export function CalendarView({
             </div>
             <button
               type="button"
-              onClick={() => onOpenCaptureForDate(`${selectedDateObj.getMonth() + 1}月${selectedDateObj.getDate()}日 `)}
+              onClick={() => onOpenCaptureForDate(selectedKey)}
               className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-accent px-3.5 text-xs font-medium text-white hover:bg-accent-hover transition-colors whitespace-nowrap"
             >
               <Plus size={14} />
@@ -263,7 +260,7 @@ export function CalendarView({
                     </p>
                     <p className="mt-0.5 text-xs text-ink-secondary truncate">
                       {SCENE_MAP[item.category].label}
-                      {item.timeText ? ` · ${item.timeText}` : ''}
+                      {item.timeText ? ` · ${formatFriendlyTime(item.timeText, today)}` : ''}
                       {item.location ? ` · ${item.location}` : ''}
                     </p>
                   </div>

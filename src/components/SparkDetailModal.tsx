@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   Archive,
+  Calendar,
+  CalendarPlus,
   Check,
   Copy,
   Pin,
@@ -10,7 +12,10 @@ import {
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { SCENE_MAP } from '../constants/scenes';
+import { formatFriendlyTime } from '../lib/dateUtils';
+import { downloadIcsFile, itemHasCalendarDate } from '../lib/reminders';
 import type { SparkItem } from '../types';
+import { DateTimeField } from './DateTimeField';
 import { SceneIcon } from './SceneIcon';
 
 interface SparkDetailModalProps {
@@ -21,6 +26,7 @@ interface SparkDetailModalProps {
   onArchive: (item: SparkItem) => void;
   onDelete: (item: SparkItem) => void;
   onStartFocus: (item: SparkItem) => void;
+  onUpdateTime?: (item: SparkItem, nextTimeText: string) => Promise<void> | void;
 }
 
 export function SparkDetailModal({
@@ -31,12 +37,19 @@ export function SparkDetailModal({
   onArchive,
   onDelete,
   onStartFocus,
+  onUpdateTime,
 }: SparkDetailModalProps) {
   const [copiedKey, setCopiedKey] = useState<'code' | 'raw' | null>(null);
+  const [editingTime, setEditingTime] = useState(false);
+  const [draftTime, setDraftTime] = useState('');
+  const [icsExported, setIcsExported] = useState(false);
 
   useEffect(() => {
     setCopiedKey(null);
-  }, [item?.id]);
+    setEditingTime(false);
+    setDraftTime(item?.timeText || '');
+    setIcsExported(false);
+  }, [item?.id, item?.timeText]);
 
   if (!item) return null;
   const scene = SCENE_MAP[item.category];
@@ -142,12 +155,72 @@ export function SparkDetailModal({
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-            {item.timeText && (
-              <div className="rounded-xl bg-surface-subtle border border-line p-3.5">
-                <p className="text-[11px] text-ink-muted">时间</p>
-                <p className="mt-1 font-medium text-ink tabular-nums">{item.timeText}</p>
+            <div className={`rounded-xl bg-surface-subtle border border-line p-3.5 ${editingTime ? 'sm:col-span-2' : ''}`}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] text-ink-muted inline-flex items-center gap-1">
+                  <Calendar size={11} />
+                  时间 / 日历日期
+                </p>
+                {onUpdateTime && !isArchived && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftTime(item.timeText || '');
+                      setEditingTime((v) => !v);
+                    }}
+                    className="text-[11px] font-medium text-accent hover:opacity-80 transition-opacity"
+                  >
+                    {editingTime ? '取消' : item.timeText ? '修改' : '设置日期'}
+                  </button>
+                )}
               </div>
-            )}
+              {editingTime ? (
+                <div className="mt-2.5 space-y-2.5">
+                  <DateTimeField value={draftTime} onChange={setDraftTime} />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await onUpdateTime?.(item, draftTime);
+                      setEditingTime(false);
+                    }}
+                    className="h-9 rounded-lg bg-accent px-4 text-xs font-medium text-white hover:bg-accent-hover transition-colors"
+                  >
+                    保存时间
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-1 space-y-2">
+                  <p className="font-medium text-ink tabular-nums">
+                    {item.timeText ? formatFriendlyTime(item.timeText) : '未设置（默认按创建日归档）'}
+                  </p>
+                  {itemHasCalendarDate(item) && !isArchived && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const ok = downloadIcsFile(item, 15);
+                        if (ok) {
+                          setIcsExported(true);
+                          window.setTimeout(() => setIcsExported(false), 2400);
+                        }
+                      }}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-surface border border-line px-2.5 text-[11px] font-medium text-ink hover:border-accent/50 hover:text-accent transition-colors whitespace-nowrap"
+                    >
+                      {icsExported ? (
+                        <>
+                          <Check size={12} className="text-emerald-600 dark:text-[#4AD09B]" />
+                          已生成 .ics（提前15分钟提醒）
+                        </>
+                      ) : (
+                        <>
+                          <CalendarPlus size={12} />
+                          加入系统日历（提醒）
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
             {item.location && (
               <div className="rounded-xl bg-surface-subtle border border-line p-3.5">
                 <p className="text-[11px] text-ink-muted">地点</p>
@@ -163,7 +236,7 @@ export function SparkDetailModal({
             {item.expiresText && (
               <div className="rounded-xl bg-surface-subtle border border-line p-3.5">
                 <p className="text-[11px] text-ink-muted">有效期提示</p>
-                <p className="mt-1 font-medium text-amber-600 dark:text-[#F5C45E]">{item.expiresText}</p>
+                <p className="mt-1 font-medium text-amber-600 dark:text-[#F5C45E]">{formatFriendlyTime(item.expiresText)}</p>
               </div>
             )}
           </div>

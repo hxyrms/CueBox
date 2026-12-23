@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import {
+  Bell,
+  BellOff,
   Cloud,
   Download,
   LogIn,
@@ -12,6 +14,12 @@ import {
   Upload,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
+import {
+  getNotificationPermission,
+  loadReminderEnabled,
+  requestBrowserNotificationPermission,
+  saveReminderEnabled,
+} from '../lib/reminders';
 import type {
   AssistantTone,
   FocusSession,
@@ -74,6 +82,35 @@ export function AccountView({
   const [defaultMinInput, setDefaultMinInput] = useState(String(profile.defaultFocusMin));
   const [statusMsg, setStatusMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reminderEnabled, setReminderEnabled] = useState(() => loadReminderEnabled());
+  const [notifPermission, setNotifPermission] = useState(() => getNotificationPermission());
+
+  const handleToggleReminder = async () => {
+    if (reminderEnabled) {
+      setReminderEnabled(false);
+      saveReminderEnabled(false);
+      return;
+    }
+    const perm = getNotificationPermission();
+    if (perm === 'unsupported') {
+      setReminderEnabled(true);
+      saveReminderEnabled(true);
+      setNotifPermission('unsupported');
+      return;
+    }
+    if (perm === 'granted') {
+      setReminderEnabled(true);
+      saveReminderEnabled(true);
+      setNotifPermission('granted');
+      return;
+    }
+    const result = await requestBrowserNotificationPermission();
+    setNotifPermission(result);
+    if (result === 'granted') {
+      setReminderEnabled(true);
+      saveReminderEnabled(true);
+    }
+  };
 
   const handleSavePrefs = async () => {
     setBusy(true);
@@ -227,6 +264,40 @@ export function AccountView({
               );
             })}
           </div>
+        </div>
+
+        <div className="border-t border-line pt-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-ink">到点提醒通知</h2>
+            <p className="mt-0.5 text-xs text-ink-secondary">
+              {notifPermission === 'denied'
+                ? '浏览器已拦截通知权限，请在站点设置中允许；仍可使用卡片内「加入系统日历」'
+                : notifPermission === 'unsupported'
+                  ? '当前浏览器不支持系统通知，开着页面仍会弹窗提示，也可导入系统日历提醒'
+                  : '页面打开时到点发送浏览器通知；如需锁屏准时响铃，请在卡片详情点击「加入系统日历」'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleToggleReminder()}
+            className={`inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-medium transition-colors whitespace-nowrap ${
+              reminderEnabled && notifPermission !== 'denied'
+                ? 'bg-accent text-white hover:bg-accent-hover'
+                : 'bg-surface-elevated border border-line text-ink hover:border-line-strong'
+            }`}
+          >
+            {reminderEnabled && notifPermission !== 'denied' ? (
+              <>
+                <Bell size={14} />
+                已开启提醒
+              </>
+            ) : (
+              <>
+                <BellOff size={14} />
+                开启通知
+              </>
+            )}
+          </button>
         </div>
 
         <div className="border-t border-line pt-5">

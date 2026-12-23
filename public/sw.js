@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cuebox-static-v3';
+const CACHE_NAME = 'cuebox-static-v6';
 const APP_SHELL = ['./', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -42,5 +42,20 @@ self.addEventListener('fetch', (event) => {
         return response;
       })
       .catch(() => caches.match(request).then((cached) => cached || caches.match('./')))
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      if (clients.length > 0 && 'focus' in clients[0]) {
+        return clients[0].focus();
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow('./');
+      }
+      return undefined;
+    })
   );
 });

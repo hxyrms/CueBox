@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Copy, Pin, Timer } from 'lucide-react';
 import { SCENE_MAP } from '../constants/scenes';
+import { formatFriendlyTime } from '../lib/dateUtils';
 import type { SparkItem } from '../types';
 import { SceneIcon } from './SceneIcon';
 
@@ -85,7 +86,7 @@ export function SparkCard({
           {(item.location || item.timeText) && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="truncate">{item.timeText || item.location}</span>
+              <span className="truncate">{item.timeText ? formatFriendlyTime(item.timeText) : item.location}</span>
             </>
           )}
         </div>
@@ -171,7 +172,7 @@ export function SparkCard({
                 {item.timeText && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="tabular-nums">{item.timeText}</span>
+                    <span className="tabular-nums">{formatFriendlyTime(item.timeText)}</span>
                   </>
                 )}
               </div>

@@ -23,6 +23,14 @@ import { FocusView } from './components/FocusView';
 import { AccountView } from './components/AccountView';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { formatDateKey, LIVE_CATEGORIES, SCENE_MAP } from './constants/scenes';
+import { extractDateKeyFromText, formatFriendlyTime } from './lib/dateUtils';
+import {
+  clearNotifiedForItem,
+  getDueReminders,
+  loadReminderEnabled,
+  markItemNotified,
+  showReminderNotification,
+} from './lib/reminders';
 import { useAssistantTone, useTheme } from './hooks/useTheme';
 import {
   addSparkFocusMinutes,
@@ -118,16 +126,38 @@ function AppShell() {
 
   const [captureOpen, setCaptureOpen] = useState(false);
   const [capturePreset, setCapturePreset] = useState('');
+  const [captureDateKey, setCaptureDateKey] = useState('');
+  const [calendarSelectedKey, setCalendarSelectedKey] = useState(() => formatDateKey());
   const [manageOpen, setManageOpen] = useState(false);
   const [detailItem, setDetailItem] = useState<SparkItem | null>(null);
   const [focusLinkedSpark, setFocusLinkedSpark] = useState<SparkItem | null>(null);
   const [toast, setToast] = useState('');
   const [syncError, setSyncError] = useState('');
 
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, durationMs = 2400) => {
     setToast(msg);
-    window.setTimeout(() => setToast((prev) => (prev === msg ? '' : prev)), 2400);
+    window.setTimeout(() => setToast((prev) => (prev === msg ? '' : prev)), durationMs);
   };
+
+  // Due reminder check while app is open (in-app toast + optional browser notification)
+  useEffect(() => {
+    const checkDue = () => {
+      const due = getDueReminders(sparks);
+      if (due.length === 0) return;
+      const notifyBrowser = loadReminderEnabled();
+      due.forEach((item) => {
+        markItemNotified(item);
+        const label = formatFriendlyTime(item.timeText);
+        showToast(`提醒：${item.title}${label ? `（${label}）` : ''}`, 6000);
+        if (notifyBrowser) {
+          void showReminderNotification(item);
+        }
+      });
+    };
+    checkDue();
+    const timer = window.setInterval(checkDue, 30_000);
+    return () => window.clearInterval(timer);
+  }, [sparks]);
 
   // Auth listener
   useEffect(() => {
@@ -202,8 +232,9 @@ function AppShell() {
     setShowOnboarding(false);
   };
 
-  const handleOpenCapture = (preset?: string) => {
+  const handleOpenCapture = (preset?: string, dateKey?: string) => {
     setCapturePreset(preset || '');
+    setCaptureDateKey(dateKey || '');
     setCaptureOpen(true);
   };
 
@@ -240,6 +271,13 @@ function AppShell() {
         updatedAtMs: now - i,
       }));
       updateLocalSparks((prev) => [...created, ...prev]);
+    }
+
+    const firstDateKey = drafts
+      .map((d) => extractDateKeyFromText(d.timeText || '') || extractDateKeyFromText(d.expiresText || ''))
+      .find((k): k is string => Boolean(k));
+    if (firstDateKey) {
+      setCalendarSelectedKey(firstDateKey);
     }
 
     handleEnterWorkspace();
@@ -347,6 +385,27 @@ function AppShell() {
     }
     setDetailItem((prev) => (prev && prev.id === item.id ? { ...prev, pinned: nextPin } : prev));
     showToast(nextPin ? '已置顶到速览' : '已取消置顶');
+  };
+
+  const handleUpdateTime = async (item: SparkItem, nextTimeText: string) => {
+    clearNotifiedForItem(item.id);
+    if (uid) {
+      await updateSparkDetails(uid, item.id, { timeText: nextTimeText });
+    } else {
+      updateLocalSparks((prev) =>
+        prev.map((s) =>
+          s.id === item.id ? { ...s, timeText: nextTimeText, updatedAtMs: Date.now() } : s
+        )
+      );
+    }
+    setDetailItem((prev) => (prev && prev.id === item.id ? { ...prev, timeText: nextTimeText } : prev));
+    const linkedDate = extractDateKeyFromText(nextTimeText);
+    if (linkedDate) {
+      setCalendarSelectedKey(linkedDate);
+      showToast(`已更新并同步至 ${linkedDate} 日历`);
+    } else {
+      showToast('已更新时间');
+    }
   };
 
   const handleArchive = async (item: SparkItem) => {
@@ -1045,8 +1104,10 @@ function AppShell() {
           <CalendarView
             items={sparks}
             sessions={sessions}
+            selectedDateKey={calendarSelectedKey}
+            onSelectDateKey={setCalendarSelectedKey}
             onOpenDetail={(it) => setDetailItem(it)}
-            onOpenCaptureForDate={(dateLabel) => handleOpenCapture(dateLabel)}
+            onOpenCaptureForDate={(dateKey) => handleOpenCapture('', dateKey)}
           />
         )}
 
@@ -1125,7 +1186,11 @@ function AppShell() {
       <CaptureModal
         open={captureOpen}
         initialText={capturePreset}
-        onClose={() => setCaptureOpen(false)}
+        initialDateKey={captureDateKey}
+        onClose={() => {
+          setCaptureOpen(false);
+          setCaptureDateKey('');
+        }}
         onSaveDrafts={handleSaveDrafts}
       />
 
@@ -1144,6 +1209,7 @@ function AppShell() {
         onArchive={handleArchive}
         onDelete={handleDelete}
         onStartFocus={handleStartFocus}
+        onUpdateTime={handleUpdateTime}
       />
 
       {toast && (
