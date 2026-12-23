@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cuebox-static-v1';
+const CACHE_NAME = 'cuebox-static-v2';
 const APP_SHELL = ['./', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {
