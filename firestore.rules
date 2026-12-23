@@ -1,0 +1,217 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'todo',
+        'schedule',
+        'note',
+        'pickup_parcel',
+        'pickup_food',
+        'parking',
+        'ride',
+        'train',
+        'flight',
+        'movie',
+        'concert',
+        'coupon',
+        'queue',
+        'urgent'
+      ];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.displayName is string && data.displayName.size() <= 80
+        && data.dailyFocusGoalMin is number && data.dailyFocusGoalMin >= 10 && data.dailyFocusGoalMin <= 720
+        && data.defaultFocusMin is number && data.defaultFocusMin >= 5 && data.defaultFocusMin <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSparkItem(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && isValidCategory(data.category)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.summary is string && data.summary.size() <= 500
+        && data.primaryCode is string && data.primaryCode.size() <= 80
+        && data.secondaryInfo is string && data.secondaryInfo.size() <= 160
+        && data.location is string && data.location.size() <= 160
+        && data.provider is string && data.provider.size() <= 80
+        && data.seatOrSlot is string && data.seatOrSlot.size() <= 80
+        && data.timeText is string && data.timeText.size() <= 80
+        && data.expiresText is string && data.expiresText.size() <= 80
+        && data.priority in ['low', 'normal', 'high']
+        && data.status in ['active', 'completed', 'archived']
+        && data.pinned is bool
+        && data.tags is list && data.tags.size() <= 8 && (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 32))
+        && data.rawText is string && data.rawText.size() <= 2000
+        && data.sourceType in ['text', 'image', 'voice', 'manual', 'sample']
+        && data.actionLabel is string && data.actionLabel.size() <= 40
+        && data.focusMinutes is number && data.focusMinutes >= 0 && data.focusMinutes <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFocusSession(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.sparkId is string && data.sparkId.size() <= 128
+        && data.taskTitle is string && data.taskTitle.size() >= 1 && data.taskTitle.size() <= 120
+        && data.category is string && data.category.size() <= 32
+        && data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 480
+        && data.mode in ['countdown', 'stopwatch']
+        && data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.note is string && data.note.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFocusReview(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.period in ['day', 'week', 'month']
+        && data.periodKey is string && data.periodKey.size() >= 1 && data.periodKey.size() <= 32
+        && data.totalMinutes is number && data.totalMinutes >= 0 && data.totalMinutes <= 50000
+        && data.sessionCount is number && data.sessionCount >= 0 && data.sessionCount <= 10000
+        && data.reflection is string && data.reflection.size() <= 800
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId}/profile/{profileId} {
+      allow get: if isOwner(userId) && isValidId(profileId);
+      allow create: if isOwner(userId)
+        && isValidId(profileId)
+        && isValidSparkKeyFreeProfile(incoming(), userId);
+      allow update: if isOwner(userId)
+        && isValidId(profileId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'dailyFocusGoalMin',
+          'defaultFocusMin',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(profileId);
+    }
+
+    function isValidSparkKeyFreeProfile(data, userId) {
+      return isValidUserProfile(data, userId)
+        && data.keys().hasAll(['ownerId', 'displayName', 'dailyFocusGoalMin', 'defaultFocusMin', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'dailyFocusGoalMin', 'defaultFocusMin', 'createdAt', 'updatedAt'])
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    match /users/{userId}/sparks/{sparkId} {
+      allow get: if isOwner(userId) && isValidId(sparkId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(sparkId)
+        && isValidSparkItem(incoming(), userId)
+        && incoming().keys().hasAll([
+          'ownerId', 'category', 'title', 'summary', 'primaryCode', 'secondaryInfo',
+          'location', 'provider', 'seatOrSlot', 'timeText', 'expiresText',
+          'priority', 'status', 'pinned', 'tags', 'rawText', 'sourceType',
+          'actionLabel', 'focusMinutes', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'category', 'title', 'summary', 'primaryCode', 'secondaryInfo',
+          'location', 'provider', 'seatOrSlot', 'timeText', 'expiresText',
+          'priority', 'status', 'pinned', 'tags', 'rawText', 'sourceType',
+          'actionLabel', 'focusMinutes', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(sparkId)
+        && isValidSparkItem(incoming(), userId)
+        && existing().status != 'archived'
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: toggle status or pin
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'pinned', 'updatedAt'])
+          // Action: add focus minutes
+          || incoming().diff(existing()).affectedKeys().hasOnly(['focusMinutes', 'updatedAt'])
+          // Action: edit card details
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'category', 'title', 'summary', 'primaryCode', 'secondaryInfo',
+            'location', 'provider', 'seatOrSlot', 'timeText', 'expiresText',
+            'priority', 'status', 'pinned', 'tags', 'actionLabel', 'updatedAt'
+          ])
+        );
+      allow delete: if isOwner(userId) && isValidId(sparkId);
+    }
+
+    match /users/{userId}/focusSessions/{sessionId} {
+      allow get: if isOwner(userId) && isValidId(sessionId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(sessionId)
+        && isValidFocusSession(incoming(), userId)
+        && incoming().keys().hasAll([
+          'ownerId', 'sparkId', 'taskTitle', 'category',
+          'durationMinutes', 'mode', 'dateKey', 'note', 'createdAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'sparkId', 'taskTitle', 'category',
+          'durationMinutes', 'mode', 'dateKey', 'note', 'createdAt'
+        ])
+        && incoming().createdAt == request.time;
+      allow delete: if isOwner(userId) && isValidId(sessionId);
+    }
+
+    match /users/{userId}/reviews/{reviewId} {
+      allow get: if isOwner(userId) && isValidId(reviewId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(reviewId)
+        && isValidFocusReview(incoming(), userId)
+        && incoming().keys().hasAll([
+          'ownerId', 'period', 'periodKey', 'totalMinutes',
+          'sessionCount', 'reflection', 'createdAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'period', 'periodKey', 'totalMinutes',
+          'sessionCount', 'reflection', 'createdAt'
+        ])
+        && incoming().createdAt == request.time;
+      allow delete: if isOwner(userId) && isValidId(reviewId);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "RemSpark 拾刻",
+  "description": "AI 碎片信息识别与个人生活工作台：自动识别文字、截图与语音中的待办、日程、取件码、取餐码、停车位、打车、火车票、机票、电影票、演出票、优惠券、排队叫号与紧急通知，并提供专注计时与小票式时间复盘。",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
