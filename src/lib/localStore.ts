@@ -1,18 +1,30 @@
 import { formatDateKey } from '../constants/scenes';
 import type { FocusReview, FocusSession, SparkItem, UserProfile } from '../types';
 
-const SPARKS_KEY = 'remspark_local_sparks_v1';
-const SESSIONS_KEY = 'remspark_local_sessions_v1';
-const REVIEWS_KEY = 'remspark_local_reviews_v1';
-const PROFILE_KEY = 'remspark_local_profile_v1';
-const ONBOARDED_KEY = 'remspark_onboarded_v1';
+const SPARKS_KEY = 'cuebox_local_sparks_v1';
+const SESSIONS_KEY = 'cuebox_local_sessions_v1';
+const REVIEWS_KEY = 'cuebox_local_reviews_v1';
+const PROFILE_KEY = 'cuebox_local_profile_v1';
+const ONBOARDED_KEY = 'cuebox_onboarded_v1';
+
+const LEGACY_KEYS = {
+  sparks: 'remspark_local_sparks_v1',
+  sessions: 'remspark_local_sessions_v1',
+  reviews: 'remspark_local_reviews_v1',
+  profile: 'remspark_local_profile_v1',
+  onboarded: 'remspark_onboarded_v1',
+};
+
+function readWithLegacy(primary: string, legacy: string): string | null {
+  try {
+    return localStorage.getItem(primary) ?? localStorage.getItem(legacy);
+  } catch {
+    return null;
+  }
+}
 
 export function hasCompletedOnboarding(): boolean {
-  try {
-    return localStorage.getItem(ONBOARDED_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return readWithLegacy(ONBOARDED_KEY, LEGACY_KEYS.onboarded) === '1';
 }
 
 export function markOnboarded(): void {
@@ -25,7 +37,7 @@ export function markOnboarded(): void {
 
 export function loadLocalSparks(): SparkItem[] {
   try {
-    const raw = localStorage.getItem(SPARKS_KEY);
+    const raw = readWithLegacy(SPARKS_KEY, LEGACY_KEYS.sparks);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -44,7 +56,7 @@ export function saveLocalSparks(items: SparkItem[]): void {
 
 export function loadLocalSessions(): FocusSession[] {
   try {
-    const raw = localStorage.getItem(SESSIONS_KEY);
+    const raw = readWithLegacy(SESSIONS_KEY, LEGACY_KEYS.sessions);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -63,7 +75,7 @@ export function saveLocalSessions(sessions: FocusSession[]): void {
 
 export function loadLocalReviews(): FocusReview[] {
   try {
-    const raw = localStorage.getItem(REVIEWS_KEY);
+    const raw = readWithLegacy(REVIEWS_KEY, LEGACY_KEYS.reviews);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -82,7 +94,7 @@ export function saveLocalReviews(reviews: FocusReview[]): void {
 
 export function loadLocalProfile(): UserProfile {
   try {
-    const raw = localStorage.getItem(PROFILE_KEY);
+    const raw = readWithLegacy(PROFILE_KEY, LEGACY_KEYS.profile);
     if (!raw) {
       return {
         ownerId: 'local',
@@ -91,7 +103,15 @@ export function loadLocalProfile(): UserProfile {
         defaultFocusMin: 25,
       };
     }
-    return JSON.parse(raw) as UserProfile;
+    const parsed = JSON.parse(raw) as Partial<UserProfile>;
+    return {
+      ownerId: 'local',
+      displayName: typeof parsed.displayName === 'string' && parsed.displayName.trim()
+        ? parsed.displayName
+        : '本地体验用户',
+      dailyFocusGoalMin: Math.min(720, Math.max(10, Number(parsed.dailyFocusGoalMin) || 120)),
+      defaultFocusMin: Math.min(120, Math.max(5, Number(parsed.defaultFocusMin) || 25)),
+    };
   } catch {
     return {
       ownerId: 'local',
@@ -115,6 +135,9 @@ export function clearLocalData(): void {
     localStorage.removeItem(SPARKS_KEY);
     localStorage.removeItem(SESSIONS_KEY);
     localStorage.removeItem(REVIEWS_KEY);
+    localStorage.removeItem(LEGACY_KEYS.sparks);
+    localStorage.removeItem(LEGACY_KEYS.sessions);
+    localStorage.removeItem(LEGACY_KEYS.reviews);
   } catch {
     // ignore
   }

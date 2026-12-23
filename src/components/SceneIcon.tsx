@@ -24,7 +24,7 @@ interface SceneIconProps {
 }
 
 export function SceneIcon({ category, size = 'md', className = '' }: SceneIconProps) {
-  const scene = SCENE_MAP[category];
+  const scene = SCENE_MAP[category] || SCENE_MAP.note;
   const dim =
     size === 'sm'
       ? 'h-9 w-9 rounded-xl'

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, Pause, Play, ReceiptText, RotateCcw, Save } from 'lucide-react';
 import { formatDateKey, SCENE_MAP } from '../constants/scenes';
 import type {
+  AssistantTone,
   FocusReview,
   FocusSession,
   ReviewPeriod,
@@ -15,6 +16,7 @@ interface FocusViewProps {
   reviews: FocusReview[];
   defaultFocusMin: number;
   dailyGoalMin: number;
+  assistantTone: AssistantTone;
   linkedSpark: SparkItem | null;
   onClearLinkedSpark: () => void;
   onSaveSession: (session: {
@@ -43,6 +45,7 @@ export function FocusView({
   reviews,
   defaultFocusMin,
   dailyGoalMin,
+  assistantTone,
   linkedSpark,
   onClearLinkedSpark,
   onSaveSession,
@@ -244,8 +247,16 @@ export function FocusView({
           sessionCount: periodInfo.filtered.length,
           completedTasks: completedTasksCount,
           topCategories: periodInfo.topCategories,
+          tone: assistantTone,
         }),
       });
+      const contentType = resp.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        setReflectionError(
+          '当前为纯静态部署环境（如 GitHub Pages），AI 结语接口需要连接服务端部署后使用。'
+        );
+        return;
+      }
       const data = await resp.json();
       if (!resp.ok) {
         setReflectionError(data?.error || '生成失败，请稍后重试。');
@@ -272,17 +283,17 @@ export function FocusView({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-[#F4F3F8]">专注计时与复盘</h1>
-        <p className="mt-1 text-sm text-[#9B97AE]">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">专注计时与复盘</h1>
+        <p className="mt-1 text-sm text-ink-secondary">
           关联待办开始沉浸计时，自动生成小票式时间复盘与热力回顾
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] gap-6 items-start">
         {/* Left: Timer Panel */}
-        <section className="rounded-3xl bg-[#15131F] border border-white/8 p-6 sm:p-8 flex flex-col items-center">
+        <section className="rounded-3xl bg-surface border border-line p-6 sm:p-8 flex flex-col items-center">
           {/* Mode Switch */}
-          <div className="flex items-center gap-1 rounded-xl bg-[#0E0D16] p-1">
+          <div className="flex items-center gap-1 rounded-xl bg-surface-subtle p-1">
             <button
               type="button"
               onClick={() => {
@@ -291,8 +302,8 @@ export function FocusView({
               }}
               className={`h-9 rounded-lg px-4 text-xs font-medium transition-colors whitespace-nowrap ${
                 mode === 'countdown'
-                  ? 'bg-[#6F68F5] text-white'
-                  : 'text-[#A29DB6] hover:text-white'
+                  ? 'bg-accent text-white'
+                  : 'text-ink-secondary hover:text-ink'
               }`}
             >
               倒计时
@@ -305,8 +316,8 @@ export function FocusView({
               }}
               className={`h-9 rounded-lg px-4 text-xs font-medium transition-colors whitespace-nowrap ${
                 mode === 'stopwatch'
-                  ? 'bg-[#6F68F5] text-white'
-                  : 'text-[#A29DB6] hover:text-white'
+                  ? 'bg-accent text-white'
+                  : 'text-ink-secondary hover:text-ink'
               }`}
             >
               正计时
@@ -321,7 +332,7 @@ export function FocusView({
                 cy="120"
                 r={radius}
                 fill="none"
-                stroke="rgba(255,255,255,0.08)"
+                className="stroke-line-strong"
                 strokeWidth="10"
               />
               <circle
@@ -329,19 +340,18 @@ export function FocusView({
                 cy="120"
                 r={radius}
                 fill="none"
-                stroke="#6F68F5"
+                className="stroke-accent transition-all duration-300"
                 strokeWidth="10"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
                 strokeDashoffset={dashOffset}
-                className="transition-all duration-300"
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="font-mono text-5xl font-semibold tracking-tight text-[#F4F3F8] tabular-nums">
+              <span className="font-mono text-5xl font-semibold tracking-tight text-ink tabular-nums">
                 {mm}:{ss}
               </span>
-              <span className="mt-2 max-w-[150px] truncate text-xs text-[#9B97AE]">
+              <span className="mt-2 max-w-[150px] truncate text-xs text-ink-secondary">
                 {isRunning ? '正在专注' : mode === 'countdown' ? `${durationMin} 分钟番茄` : '自由计时'}
               </span>
             </div>
@@ -356,8 +366,8 @@ export function FocusView({
                   onClick={() => handleSelectPreset(min)}
                   className={`h-9 rounded-xl px-3.5 font-mono text-xs font-medium tabular-nums transition-colors ${
                     durationMin === min
-                      ? 'bg-[#6F68F5]/20 text-[#9B95FF] border border-[#6F68F5]/45'
-                      : 'bg-white/6 text-[#A29DB6] hover:text-white border border-transparent'
+                      ? 'bg-accent/15 text-accent border border-accent/45'
+                      : 'bg-surface-elevated text-ink-secondary hover:text-ink border border-transparent'
                   }`}
                 >
                   {min}m
@@ -378,7 +388,7 @@ export function FocusView({
                   if (found) setTaskTitle(found.title);
                   else onClearLinkedSpark();
                 }}
-                className="h-10 w-full rounded-xl bg-[#0D0C14] border border-white/10 px-3 text-xs text-[#E4E1F0] focus:border-[#6F68F5] focus:outline-none"
+                className="h-10 w-full rounded-xl bg-surface-subtle border border-line px-3 text-xs text-ink focus:border-accent focus:outline-none"
               >
                 <option value="">不关联待办（自由专注）</option>
                 {activeTodos.map((t) => (
@@ -394,14 +404,14 @@ export function FocusView({
               value={taskTitle}
               onChange={(e) => setTaskTitle(e.target.value)}
               placeholder="专注主题，例如：整理项目方案"
-              className="h-10 w-full rounded-xl bg-[#0D0C14] border border-white/10 px-3.5 text-sm text-[#F4F3F8] placeholder:text-[#6B6680] focus:border-[#6F68F5] focus:outline-none"
+              className="h-10 w-full rounded-xl bg-surface-subtle border border-line px-3.5 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
             />
             <input
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="可选：一句话记录本次收获"
-              className="h-10 w-full rounded-xl bg-[#0D0C14] border border-white/8 px-3.5 text-xs text-[#F4F3F8] placeholder:text-[#6B6680] focus:border-[#6F68F5] focus:outline-none"
+              className="h-10 w-full rounded-xl bg-surface-subtle border border-line px-3.5 text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
             />
           </div>
 
@@ -410,7 +420,7 @@ export function FocusView({
             <button
               type="button"
               onClick={handleReset}
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/8 text-[#A29DB6] hover:bg-white/14 hover:text-white transition-colors"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-elevated text-ink-secondary hover:text-ink transition-colors"
               aria-label="重置计时"
             >
               <RotateCcw size={18} />
@@ -418,7 +428,7 @@ export function FocusView({
             <button
               type="button"
               onClick={() => setIsRunning((r) => !r)}
-              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#6F68F5] text-sm font-semibold text-white hover:bg-[#7E77FA] transition-colors"
+              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-white hover:bg-accent-hover transition-colors"
             >
               {isRunning ? <Pause size={18} /> : <Play size={18} />}
               {isRunning ? '暂停专注' : '开始专注'}
@@ -427,7 +437,7 @@ export function FocusView({
               type="button"
               disabled={savingSession}
               onClick={handleCommitSession}
-              className="inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-white/8 px-4 text-xs font-medium text-[#F4F3F8] hover:bg-white/14 disabled:opacity-60 transition-colors whitespace-nowrap"
+              className="inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-surface-elevated border border-line px-4 text-xs font-medium text-ink hover:opacity-85 disabled:opacity-60 transition-opacity whitespace-nowrap"
               title="保存本次专注记录"
             >
               {savingSession ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
@@ -436,15 +446,15 @@ export function FocusView({
           </div>
 
           <div className="mt-5 w-full max-w-md">
-            <div className="flex items-center justify-between text-xs text-[#9B97AE]">
+            <div className="flex items-center justify-between text-xs text-ink-secondary">
               <span>今日目标进度</span>
               <span className="font-mono tabular-nums">
                 {todayMinutes} / {dailyGoalMin} min
               </span>
             </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/8">
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
               <div
-                className="h-full rounded-full bg-[#6F68F5] transition-all duration-300"
+                className="h-full rounded-full bg-accent transition-all duration-300"
                 style={{
                   width: `${Math.min(100, Math.round((todayMinutes / Math.max(10, dailyGoalMin)) * 100))}%`,
                 }}
@@ -457,7 +467,7 @@ export function FocusView({
         <section className="space-y-5">
           {/* Period Switch */}
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-1 rounded-xl bg-[#15131F] border border-white/8 p-1">
+            <div className="flex items-center gap-1 rounded-xl bg-surface border border-line p-1">
               {(['day', 'week', 'month'] as ReviewPeriod[]).map((p) => (
                 <button
                   key={p}
@@ -469,8 +479,8 @@ export function FocusView({
                   }}
                   className={`h-8 rounded-lg px-3.5 text-xs font-medium transition-colors whitespace-nowrap ${
                     period === p
-                      ? 'bg-[#6F68F5] text-white'
-                      : 'text-[#A29DB6] hover:text-white'
+                      ? 'bg-accent text-white'
+                      : 'text-ink-secondary hover:text-ink'
                   }`}
                 >
                   {p === 'day' ? '日复盘' : p === 'week' ? '周复盘' : '月复盘'}
@@ -481,7 +491,7 @@ export function FocusView({
               type="button"
               disabled={generatingReflection}
               onClick={handleGenerateReflection}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#15131F] border border-white/10 px-3.5 text-xs font-medium text-[#F4F3F8] hover:border-[#6F68F5]/60 disabled:opacity-60 transition-colors whitespace-nowrap"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-surface border border-line px-3.5 text-xs font-medium text-ink hover:border-accent/60 disabled:opacity-60 transition-colors whitespace-nowrap"
             >
               {generatingReflection ? (
                 <Loader2 size={14} className="animate-spin" />
@@ -493,7 +503,7 @@ export function FocusView({
           </div>
 
           {reflectionError && (
-            <div className="rounded-xl bg-[#FF7575]/12 border border-[#FF7575]/30 px-4 py-2.5 text-xs text-[#FFA3A3]">
+            <div className="rounded-xl bg-[#FF7575]/12 border border-[#FF7575]/30 px-4 py-2.5 text-xs text-rose-600 dark:text-[#FFA3A3]">
               {reflectionError}
             </div>
           )}
@@ -503,7 +513,7 @@ export function FocusView({
             <div className="receipt-perforation" />
             <div className="receipt-paper px-6 py-5 font-mono">
               <div className="text-center">
-                <p className="text-sm font-bold tracking-widest text-[#14121B]">REMSPARK · 拾刻小票</p>
+                <p className="text-sm font-bold tracking-widest text-[#14121B]">CUEBOX · 拾匣小票</p>
                 <p className="mt-1 text-[11px] text-[#615C70]">
                   时间复盘单 · {periodInfo.periodLabel}
                 </p>
@@ -574,10 +584,10 @@ export function FocusView({
           </div>
 
           {/* 12-Week Focus Heatmap */}
-          <div className="rounded-3xl bg-[#15131F] border border-white/8 p-5">
+          <div className="rounded-3xl bg-surface border border-line p-5">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[#F4F3F8]">近 12 周专注热力回顾</h3>
-              <span className="font-mono text-xs text-[#9B97AE] tabular-nums">
+              <h3 className="text-sm font-semibold text-ink">近 12 周专注热力回顾</h3>
+              <span className="font-mono text-xs text-ink-secondary tabular-nums">
                 累计 {sessions.reduce((acc, s) => acc + s.durationMinutes, 0)} min
               </span>
             </div>
@@ -585,12 +595,12 @@ export function FocusView({
               {heatmapDays.map((day) => {
                 const intensity =
                   day.minutes === 0
-                    ? 'bg-white/6'
+                    ? 'bg-surface-elevated'
                     : day.minutes < 25
-                      ? 'bg-[#6F68F5]/30'
+                      ? 'bg-accent/30'
                       : day.minutes < 60
-                        ? 'bg-[#6F68F5]/60'
-                        : 'bg-[#6F68F5]';
+                        ? 'bg-accent/60'
+                        : 'bg-accent';
                 return (
                   <div
                     key={day.dateKey}
@@ -600,12 +610,12 @@ export function FocusView({
                 );
               })}
             </div>
-            <div className="mt-3 flex items-center justify-end gap-1.5 text-[11px] text-[#78738B]">
+            <div className="mt-3 flex items-center justify-end gap-1.5 text-[11px] text-ink-muted">
               <span>少</span>
-              <span className="h-2.5 w-2.5 rounded-[3px] bg-white/6" />
-              <span className="h-2.5 w-2.5 rounded-[3px] bg-[#6F68F5]/30" />
-              <span className="h-2.5 w-2.5 rounded-[3px] bg-[#6F68F5]/60" />
-              <span className="h-2.5 w-2.5 rounded-[3px] bg-[#6F68F5]" />
+              <span className="h-2.5 w-2.5 rounded-[3px] bg-surface-elevated" />
+              <span className="h-2.5 w-2.5 rounded-[3px] bg-accent/30" />
+              <span className="h-2.5 w-2.5 rounded-[3px] bg-accent/60" />
+              <span className="h-2.5 w-2.5 rounded-[3px] bg-accent" />
               <span>多</span>
             </div>
           </div>

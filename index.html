@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>RemSpark 拾刻 — AI 碎片信息识别助手</title>
+    <title>CueBox 拾匣 — AI 碎片信息识别助手</title>
     <meta name="description" content="把长文、截图、照片、语音交给 AI，自动识别 14 类待办、日程、取件码、票券与通知，并搭配专注计时与小票式时间复盘。" />
-    <meta property="og:title" content="RemSpark 拾刻 — AI 碎片信息识别助手" />
+    <meta property="og:title" content="CueBox 拾匣 — AI 碎片信息识别助手" />
     <meta property="og:description" content="自动识别 14 类生活与工作碎片信息，支持专注计时、热力图与小票式时间复盘，可安装到手机桌面。" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -13,18 +13,27 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="RemSpark" />
-    <link rel="manifest" href="/manifest.json" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="CueBox" />
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      try {
+        var t = localStorage.getItem('cuebox_theme_v1');
+        var isDark = t === 'light' ? false : t === 'system' ? window.matchMedia('(prefers-color-scheme: dark)').matches : true;
+        document.documentElement.classList.toggle('dark', isDark);
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', isDark ? '#0A0910' : '#F5F5FA');
+      } catch (e) {}
+    </script>
   </head>
-  <body class="bg-[#0A0910] text-[#F4F3F8] antialiased selection:bg-[#6F68F5]/35 selection:text-white">
+  <body class="bg-canvas text-ink antialiased selection:bg-accent/30 selection:text-ink">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

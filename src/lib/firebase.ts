@@ -143,14 +143,14 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
       const data = snap.data();
       return {
         ownerId: user.uid,
-        displayName: clip(data.displayName, 80) || user.displayName || '拾刻用户',
+        displayName: clip(data.displayName, 80) || user.displayName || '拾匣用户',
         dailyFocusGoalMin: Number(data.dailyFocusGoalMin) || 120,
         defaultFocusMin: Number(data.defaultFocusMin) || 25,
       };
     }
     const payload = {
       ownerId: user.uid,
-      displayName: clip(user.displayName || '拾刻用户', 80),
+      displayName: clip(user.displayName || '拾匣用户', 80),
       dailyFocusGoalMin: 120,
       defaultFocusMin: 25,
       createdAt: serverTimestamp(),
@@ -177,7 +177,7 @@ export async function updateUserProfile(
   try {
     const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
     if (typeof updates.displayName === 'string') {
-      payload.displayName = clip(updates.displayName, 80) || '拾刻用户';
+      payload.displayName = clip(updates.displayName, 80) || '拾匣用户';
     }
     if (typeof updates.dailyFocusGoalMin === 'number') {
       payload.dailyFocusGoalMin = Math.min(720, Math.max(10, Math.round(updates.dailyFocusGoalMin)));
@@ -436,6 +436,15 @@ export async function createFocusSession(
     return id;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function removeFocusSession(uid: string, sessionId: string): Promise<void> {
+  const path = `users/${uid}/focusSessions/${sessionId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'focusSessions', sessionId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

@@ -18,6 +18,8 @@ export type SparkPriority = 'low' | 'normal' | 'high';
 export type SparkStatus = 'active' | 'completed' | 'archived';
 export type SparkSourceType = 'text' | 'image' | 'voice' | 'manual' | 'sample';
 export type ReviewPeriod = 'day' | 'week' | 'month';
+export type ThemePreference = 'system' | 'light' | 'dark';
+export type AssistantTone = 'concise' | 'warm' | 'structured';
 
 export interface SparkItem {
   id: string;
@@ -94,4 +96,17 @@ export interface UserProfile {
   defaultFocusMin: number;
 }
 
-export type AppTab = 'today' | 'wallet' | 'focus' | 'account';
+export interface ManageAction {
+  id: string;
+  action: 'update' | 'complete' | 'archive' | 'delete';
+  reason: string;
+  patch: {
+    timeText?: string;
+    priority?: SparkPriority;
+    status?: SparkStatus;
+    pinned?: boolean;
+    title?: string;
+  };
+}
+
+export type AppTab = 'history' | 'todo' | 'calendar' | 'settings';

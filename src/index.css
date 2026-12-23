@@ -4,20 +4,58 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-line: var(--border-hairline);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text-primary);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
 }
 
 :root {
+  color-scheme: light;
+  --canvas: #f5f5fa;
+  --surface: #ffffff;
+  --surface-elevated: #f0eff8;
+  --surface-subtle: #ebeaF4;
+  --border-hairline: rgba(20, 18, 34, 0.08);
+  --border-strong: rgba(20, 18, 34, 0.16);
+  --accent: #635cf2;
+  --accent-hover: #524be3;
+  --accent-soft: rgba(99, 92, 242, 0.12);
+  --text-primary: #171525;
+  --text-secondary: #58536e;
+  --text-muted: #7c7692;
+  --header-bg: rgba(245, 245, 250, 0.88);
+  --nav-bg: rgba(255, 255, 255, 0.94);
+  --ambient-top: rgba(111, 104, 245, 0.09);
+  --ambient-bottom: rgba(145, 138, 248, 0.08);
+}
+
+.dark {
+  color-scheme: dark;
   --canvas: #0a0910;
   --surface: #15131f;
   --surface-elevated: #1c1a29;
+  --surface-subtle: #0e0d16;
   --border-hairline: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(255, 255, 255, 0.15);
   --accent: #6f68f5;
   --accent-hover: #7e77fa;
   --accent-soft: rgba(111, 104, 245, 0.16);
   --text-primary: #f4f3f8;
   --text-secondary: #a29db6;
   --text-muted: #78738b;
+  --header-bg: rgba(10, 9, 16, 0.86);
+  --nav-bg: rgba(13, 12, 20, 0.92);
+  --ambient-top: rgba(111, 104, 245, 0.11);
+  --ambient-bottom: rgba(92, 86, 224, 0.14);
 }
 
 html {
@@ -33,13 +71,22 @@ body {
   color: var(--text-primary);
   overflow-x: hidden;
   min-height: 100dvh;
+  transition: background-color 180ms ease, color 180ms ease;
 }
 
 .ambient-backdrop {
   background:
-    radial-gradient(ellipse 75% 42% at 50% 0%, rgba(111, 104, 245, 0.11), transparent 72%),
-    radial-gradient(ellipse 85% 45% at 50% 100%, rgba(92, 86, 224, 0.14), transparent 70%),
-    #0a0910;
+    radial-gradient(ellipse 75% 42% at 50% 0%, var(--ambient-top), transparent 72%),
+    radial-gradient(ellipse 85% 45% at 50% 100%, var(--ambient-bottom), transparent 70%),
+    var(--canvas);
+}
+
+.header-blur {
+  background-color: var(--header-bg);
+}
+
+.bottom-nav-blur {
+  background-color: var(--nav-bg);
 }
 
 .pb-safe {
@@ -74,7 +121,6 @@ body {
   width: 100%;
 }
 
-/* Hide scrollbars cleanly for horizontal pill scrollers */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

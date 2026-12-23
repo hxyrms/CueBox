@@ -1,10 +1,10 @@
 {
-  "id": "/",
-  "name": "RemSpark 拾刻 — AI 碎片信息助手",
-  "short_name": "RemSpark",
+  "id": "./",
+  "name": "CueBox 拾匣 — AI 碎片信息助手",
+  "short_name": "CueBox",
   "description": "把长文、截图、照片、语音交给 AI，自动识别待办、日程、取件码、票券与通知，并搭配专注计时与小票复盘。",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
   "theme_color": "#0A0910",
@@ -13,19 +13,19 @@
   "categories": ["productivity", "utilities"],
   "icons": [
     {
-      "src": "/pwa-192x192.png",
+      "src": "./pwa-192x192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-512x512.png",
+      "src": "./pwa-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-maskable-512x512.png",
+      "src": "./pwa-maskable-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

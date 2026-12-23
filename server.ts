@@ -111,7 +111,7 @@ const RECOGNIZE_SCHEMA = {
   required: ['items'],
 };
 
-const SYSTEM_INSTRUCTION = `你是 RemSpark 拾刻 的 AI 碎片信息结构化识别引擎。
+const SYSTEM_INSTRUCTION = `你是 CueBox 拾匣 的 AI 碎片信息结构化识别引擎。
 你的任务是将用户发送的任意长文本、短信、聊天截图、票据照片或语音转写文字，精准提取为 14 类结构化信息卡片：
 1. todo（待办）：需要完成的任务、购物清单、工作事项、回复消息
 2. schedule（日程）：会议、约饭、体检、课程、有明确时间的安排
@@ -208,6 +208,17 @@ function formatApiError(err: unknown): { status: number; message: string } {
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '15mb' }));
+  app.use((err: { type?: string; status?: number }, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (err?.type === 'entity.too.large' || err?.status === 413) {
+      res.status(413).json({ error: '上传内容过大，请压缩图片或缩短语音后重试。' });
+      return;
+    }
+    if (err instanceof SyntaxError && err?.status === 400) {
+      res.status(400).json({ error: '请求数据格式有误。' });
+      return;
+    }
+    next(err);
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, hasKey: Boolean(process.env.GEMINI_API_KEY) });
@@ -223,24 +234,28 @@ async function startServer() {
     }
 
     const body = req.body ?? {};
-    const inputText = typeof body.text === 'string' ? body.text.trim() : '';
+    const inputText = typeof body.text === 'string' ? body.text.trim().slice(0, 4000) : '';
     const imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64.trim() : '';
-    const imageMimeType = typeof body.imageMimeType === 'string' ? body.imageMimeType.trim() : 'image/jpeg';
+    const rawImageMime = typeof body.imageMimeType === 'string' ? body.imageMimeType.trim().toLowerCase() : 'image/jpeg';
+    const imageMimeType = rawImageMime.startsWith('image/') ? rawImageMime : 'image/jpeg';
     const audioBase64 = typeof body.audioBase64 === 'string' ? body.audioBase64.trim() : '';
-    const audioMimeType = typeof body.audioMimeType === 'string' ? body.audioMimeType.trim() : 'audio/webm';
+    const rawAudioMime = typeof body.audioMimeType === 'string' ? body.audioMimeType.trim().toLowerCase() : 'audio/webm';
+    const audioMimeType = rawAudioMime.startsWith('audio/') ? rawAudioMime.split(';')[0] : 'audio/webm';
     const hintCategory = typeof body.hintCategory === 'string' && ALLOWED_CATEGORIES.includes(body.hintCategory)
       ? body.hintCategory
       : '';
 
-    if (!inputText && !imageBase64 && !audioBase64) {
+    const cleanAudio = audioBase64.includes(',') ? audioBase64.split(',')[1] : audioBase64;
+    const cleanImage = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
+
+    if (!inputText && !cleanImage && !cleanAudio) {
       res.status(400).json({ error: '请输入文字、上传截图/照片，或录制一段语音。' });
       return;
     }
 
     try {
       let transcript = '';
-      if (audioBase64) {
-        const cleanAudio = audioBase64.includes(',') ? audioBase64.split(',')[1] : audioBase64;
+      if (cleanAudio) {
         const transcribeInteraction = await clients.audioAi.interactions.create({
           model: 'gemini-3.5-transcribe',
           input: [
@@ -262,8 +277,7 @@ async function startServer() {
       const combinedText = [inputText, transcript].filter(Boolean).join('\n');
       const promptParts: Array<Record<string, unknown>> = [];
 
-      if (imageBase64) {
-        const cleanImage = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
+      if (cleanImage) {
         promptParts.push({
           type: 'image',
           mime_type: imageMimeType,
@@ -302,7 +316,13 @@ async function startServer() {
         return;
       }
 
-      const parsed = JSON.parse(rawOutput) as { items?: Array<Record<string, unknown>> };
+      let parsed: { items?: Array<Record<string, unknown>> };
+      try {
+        parsed = JSON.parse(rawOutput) as { items?: Array<Record<string, unknown>> };
+      } catch {
+        res.status(502).json({ error: 'AI 返回结果格式异常，请稍后重试或补充更清晰的文字说明。' });
+        return;
+      }
       const rawItems = Array.isArray(parsed.items) ? parsed.items.slice(0, 6) : [];
       const fallbackRaw = combinedText || '截图识别内容';
       const items = rawItems.map((item) => sanitizeExtractedItem(item, fallbackRaw));
@@ -333,6 +353,13 @@ async function startServer() {
     const sessionCount = Number.isFinite(Number(body.sessionCount)) ? Math.max(0, Number(body.sessionCount)) : 0;
     const completedTasks = Number.isFinite(Number(body.completedTasks)) ? Math.max(0, Number(body.completedTasks)) : 0;
     const topCategories = Array.isArray(body.topCategories) ? body.topCategories.slice(0, 5) : [];
+    const tone = body.tone === 'concise' || body.tone === 'structured' ? body.tone : 'warm';
+    const toneInstruction =
+      tone === 'concise'
+        ? '风格：极其干练克制，两句话总结核心数据与下一步动作。'
+        : tone === 'structured'
+          ? '风格：条理清晰、逻辑紧凑，先指出投入重心再给一条可执行建议。'
+          : '风格：克制、温暖且有观察力，不喊口号，不说教。';
 
     const periodText = period === 'day' ? '今日' : period === 'week' ? '本周' : '本月';
     const categorySummary = topCategories
@@ -342,7 +369,7 @@ async function startServer() {
     try {
       const interaction = await clients.ai.interactions.create({
         model: 'gemini-helium',
-        system_instruction: '你是一位克制、温暖且有观察力的时间管理助手，为用户打印在热敏小票底部写一段简短复盘结语。要求：简体中文，80-130字，不喊口号，不说教，不加 markdown 符号或标题。',
+        system_instruction: `你是 CueBox 拾匣 的时间管理复盘助手，为用户打印在热敏小票底部写一段简短复盘结语。${toneInstruction} 要求：简体中文，80-130字，不加 markdown 符号或标题。`,
         input: `时间范围：${periodText}（${periodLabel}）。专注总时长：${totalMinutes} 分钟，共完成 ${sessionCount} 次专注，完成待办 ${completedTasks} 项。主要投入方向：${categorySummary || '尚未记录分类专注'}。请写一段贴合数据的复盘小结和一条轻盈的下一步建议。`,
         generation_config: {
           thinking_level: 'minimal',
@@ -352,6 +379,129 @@ async function startServer() {
 
       res.json({
         reflection: clip(interaction.output_text || '', 800),
+      });
+    } catch (err) {
+      const { status, message } = formatApiError(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post('/api/manage', async (req, res) => {
+    const clients = createClients();
+    if (!clients) {
+      res.status(503).json({
+        error: '服务端尚未配置 GEMINI_API_KEY，请在 Settings > Secrets 面板中添加后重试。',
+      });
+      return;
+    }
+
+    const body = req.body ?? {};
+    const command = clip(body.command, 400);
+    const items = Array.isArray(body.items) ? body.items.slice(0, 80) : [];
+
+    if (!command) {
+      res.status(400).json({ error: '请输入想要批量执行的管理指令。' });
+      return;
+    }
+    if (items.length === 0) {
+      res.json({ summary: '当前没有可操作的卡片。', actions: [] });
+      return;
+    }
+
+    const compactItems = items
+      .map((item: Record<string, unknown>) => ({
+        id: clip(item.id, 128),
+        title: clip(item.title, 100),
+        category: clip(item.category, 32),
+        status: clip(item.status, 16),
+        pinned: Boolean(item.pinned),
+        priority: clip(item.priority, 16),
+        timeText: clip(item.timeText, 60),
+      }))
+      .filter((i: { id: string }) => i.id.length > 0);
+
+    const validIds = new Set(compactItems.map((i: { id: string }) => i.id));
+    const manageSchema = {
+      type: 'object',
+      properties: {
+        summary: { type: 'string', description: '一句话概括本次将要执行的批量变更计划' },
+        actions: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', description: '必须来自输入列表中的真实卡片 id' },
+              action: { type: 'string', enum: ['update', 'complete', 'archive', 'delete'] },
+              reason: { type: 'string', description: '简洁说明修改原因（如：改期到明天、置顶待取件）' },
+              timeText: { type: 'string', description: '新的时间文本（不修改则留空字符串）' },
+              priority: { type: 'string', enum: ['', 'low', 'normal', 'high'] },
+              pinned: { type: 'boolean' },
+              updatePin: { type: 'boolean', description: '是否需要修改 pinned 状态' },
+            },
+            required: ['id', 'action', 'reason', 'timeText', 'priority', 'pinned', 'updatePin'],
+          },
+        },
+      },
+      required: ['summary', 'actions'],
+    };
+
+    try {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const interaction = await clients.ai.interactions.create({
+        model: 'gemini-helium',
+        system_instruction: '你是 CueBox 拾匣 的批量管理助手。根据用户的自然语言指令，从提供的卡片列表中精准挑选受影响的条目并生成变更计划（仅供用户预览确认，不会自动修改）。只能使用输入列表中真实存在的 id，绝不编造 id。archived 状态的卡片不可修改（仅可删除）。',
+        input: `今天日期：${todayStr}。\n用户指令：${command}\n\n当前卡片列表：\n${JSON.stringify(compactItems)}`,
+        generation_config: {
+          thinking_level: 'low',
+        },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: manageSchema,
+        },
+        store: false,
+      });
+
+      const rawOutput = (interaction.output_text || '').trim();
+      const parsed = JSON.parse(rawOutput) as {
+        summary?: string;
+        actions?: Array<Record<string, unknown>>;
+      };
+
+      const rawActions = Array.isArray(parsed.actions) ? parsed.actions : [];
+      const actions = rawActions
+        .filter((a) => typeof a.id === 'string' && validIds.has(a.id))
+        .slice(0, 20)
+        .map((a) => {
+          const action =
+            a.action === 'complete' || a.action === 'archive' || a.action === 'delete'
+              ? a.action
+              : 'update';
+          const patch: Record<string, unknown> = {};
+          const timeText = clip(a.timeText, 80);
+          if (timeText) patch.timeText = timeText;
+          if (a.priority === 'low' || a.priority === 'normal' || a.priority === 'high') {
+            patch.priority = a.priority;
+          }
+          if (a.updatePin === true && typeof a.pinned === 'boolean') {
+            patch.pinned = a.pinned;
+          }
+          if (action === 'complete') patch.status = 'completed';
+          if (action === 'archive') {
+            patch.status = 'archived';
+            patch.pinned = false;
+          }
+          return {
+            id: String(a.id),
+            action,
+            reason: clip(a.reason, 80) || '按指令调整',
+            patch,
+          };
+        });
+
+      res.json({
+        summary: clip(parsed.summary, 160) || `已规划 ${actions.length} 项变更`,
+        actions,
       });
     } catch (err) {
       const { status, message } = formatApiError(err);
@@ -381,7 +531,7 @@ async function startServer() {
 
   const port = Number(process.env.PORT) || 3000;
   app.listen(port, '0.0.0.0', () => {
-    console.log(`RemSpark server running on http://0.0.0.0:${port}`);
+    console.log(`CueBox server running on http://0.0.0.0:${port}`);
   });
 }
 

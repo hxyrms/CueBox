@@ -184,6 +184,13 @@ export function CaptureModal({
           hintCategory,
         }),
       });
+      const contentType = resp.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        setError(
+          '当前为纯静态部署环境（如 GitHub Pages），AI 识别接口需要配合服务端部署运行。你仍可先体验「示例场景」、票夹、专注计时与云端卡片管理。'
+        );
+        return;
+      }
       const data = await resp.json();
       if (!resp.ok) {
         setError(data?.error || '识别失败，请稍后重试。');
@@ -262,25 +269,25 @@ export function CaptureModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/72 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 dark:bg-black/72 backdrop-blur-sm p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-3xl sm:rounded-3xl bg-[#15131F] border border-white/10 overflow-hidden"
+        className="flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-3xl sm:rounded-3xl bg-surface border border-line overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-4 border-b border-white/8 px-5 py-4 sm:px-6">
+        <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
           <div>
-            <h2 className="text-base font-semibold text-[#F4F3F8]">AI 智能识别</h2>
-            <p className="mt-0.5 text-xs text-[#9B97AE]">
+            <h2 className="text-base font-semibold text-ink">AI 智能识别</h2>
+            <p className="mt-0.5 text-xs text-ink-secondary">
               粘贴文字、上传截图或录制语音，自动归入 14 类卡片
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-[#A29DB6] hover:bg-white/8 hover:text-white transition-colors"
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-secondary hover:bg-surface-elevated hover:text-ink transition-colors"
             aria-label="关闭"
           >
             <X size={18} />
@@ -296,7 +303,7 @@ export function CaptureModal({
                 <button
                   type="button"
                   onClick={handlePasteClipboard}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-white/7 px-3.5 text-xs font-medium text-[#E4E1F0] hover:bg-white/12 transition-colors whitespace-nowrap"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-surface-elevated border border-line px-3.5 text-xs font-medium text-ink hover:border-line-strong transition-colors whitespace-nowrap"
                 >
                   <ClipboardPaste size={14} />
                   粘贴剪贴板
@@ -304,7 +311,7 @@ export function CaptureModal({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-white/7 px-3.5 text-xs font-medium text-[#E4E1F0] hover:bg-white/12 transition-colors whitespace-nowrap"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-surface-elevated border border-line px-3.5 text-xs font-medium text-ink hover:border-line-strong transition-colors whitespace-nowrap"
                 >
                   <ImagePlus size={14} />
                   上传截图/照片
@@ -314,15 +321,15 @@ export function CaptureModal({
                   onClick={isRecording ? stopRecording : handleStartRecording}
                   className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-medium transition-colors whitespace-nowrap ${
                     isRecording
-                      ? 'bg-[#FF7575]/20 text-[#FF8A8A] border border-[#FF7575]/40'
-                      : 'bg-white/7 text-[#E4E1F0] hover:bg-white/12'
+                      ? 'bg-rose-500/15 text-rose-600 dark:text-[#FF8A8A] border border-rose-500/40'
+                      : 'bg-surface-elevated border border-line text-ink hover:border-line-strong'
                   }`}
                 >
                   {isRecording ? <Square size={13} fill="currentColor" /> : <Mic size={14} />}
                   {isRecording ? `停止录音 ${audioSeconds}s` : '语音输入'}
                 </button>
                 {clipboardMessage && (
-                  <span className="text-xs text-[#4AD09B]">{clipboardMessage}</span>
+                  <span className="text-xs text-emerald-600 dark:text-[#4AD09B]">{clipboardMessage}</span>
                 )}
               </div>
 
@@ -354,12 +361,12 @@ export function CaptureModal({
                 }}
                 placeholder="粘贴短信、微信消息、取件通知、机票/火车票信息或待办事项，也可以直接 Ctrl+V 粘贴截图…"
                 rows={4}
-                className="w-full resize-none rounded-2xl bg-[#0D0C14] border border-white/10 p-4 text-sm leading-relaxed text-[#F4F3F8] placeholder:text-[#6B6680] focus:border-[#6F68F5] focus:outline-none transition-colors"
+                className="w-full resize-none rounded-2xl bg-surface-subtle border border-line p-4 text-sm leading-relaxed text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none transition-colors"
               />
 
               {/* Attached Image Preview */}
               {imageDataUrl && (
-                <div className="flex items-center gap-3 rounded-2xl bg-[#0D0C14] border border-white/8 p-3">
+                <div className="flex items-center gap-3 rounded-2xl bg-surface-subtle border border-line p-3">
                   <img
                     src={imageDataUrl}
                     alt="待识别截图"
@@ -367,10 +374,10 @@ export function CaptureModal({
                     className="h-16 w-16 rounded-xl object-cover shrink-0"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-[#F4F3F8]">
+                    <p className="truncate text-sm font-medium text-ink">
                       {imageName || '已附加截图'}
                     </p>
-                    <p className="text-xs text-[#9B97AE]">AI 将直接识别图中文字与关键编号</p>
+                    <p className="text-xs text-ink-secondary">AI 将直接识别图中文字与关键编号</p>
                   </div>
                   <button
                     type="button"
@@ -378,7 +385,7 @@ export function CaptureModal({
                       setImageDataUrl('');
                       setImageName('');
                     }}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl text-[#9B97AE] hover:bg-white/8 hover:text-[#FF8A8A]"
+                    className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-secondary hover:bg-surface-elevated hover:text-rose-600 dark:hover:text-[#FF8A8A]"
                     aria-label="移除图片"
                   >
                     <Trash2 size={16} />
@@ -388,16 +395,16 @@ export function CaptureModal({
 
               {/* Attached Audio Preview */}
               {audioBase64 && (
-                <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#0D0C14] border border-white/8 p-3.5">
+                <div className="flex items-center justify-between gap-3 rounded-2xl bg-surface-subtle border border-line p-3.5">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#6F68F5]/16 text-[#8C86FF]">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/14 text-accent">
                       <Mic size={16} />
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-[#F4F3F8]">
+                      <p className="text-sm font-medium text-ink">
                         已录制语音（{audioSeconds || 1} 秒）
                       </p>
-                      <p className="text-xs text-[#9B97AE]">将自动转写语音并提取关键信息</p>
+                      <p className="text-xs text-ink-secondary">将自动转写语音并提取关键信息</p>
                     </div>
                   </div>
                   <button
@@ -406,7 +413,7 @@ export function CaptureModal({
                       setAudioBase64('');
                       setAudioSeconds(0);
                     }}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl text-[#9B97AE] hover:bg-white/8 hover:text-[#FF8A8A]"
+                    className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-secondary hover:bg-surface-elevated hover:text-rose-600 dark:hover:text-[#FF8A8A]"
                     aria-label="移除语音"
                   >
                     <Trash2 size={16} />
@@ -416,15 +423,15 @@ export function CaptureModal({
 
               {/* Optional category hint */}
               <div>
-                <p className="mb-2 text-xs text-[#78738B]">可选：指定场景偏向（默认自动识别）</p>
+                <p className="mb-2 text-xs text-ink-muted">可选：指定场景偏向（默认自动识别）</p>
                 <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
                   <button
                     type="button"
                     onClick={() => setHintCategory('')}
                     className={`h-8 shrink-0 rounded-lg px-3 text-xs font-medium transition-colors whitespace-nowrap ${
                       hintCategory === ''
-                        ? 'bg-[#6F68F5] text-white'
-                        : 'bg-white/6 text-[#A29DB6] hover:bg-white/10 hover:text-white'
+                        ? 'bg-accent text-white'
+                        : 'bg-surface-elevated text-ink-secondary hover:text-ink'
                     }`}
                   >
                     自动判断
@@ -436,8 +443,8 @@ export function CaptureModal({
                       onClick={() => setHintCategory(s.category)}
                       className={`h-8 shrink-0 rounded-lg px-3 text-xs font-medium transition-colors whitespace-nowrap ${
                         hintCategory === s.category
-                          ? 'bg-[#6F68F5] text-white'
-                          : 'bg-white/6 text-[#A29DB6] hover:bg-white/10 hover:text-white'
+                          ? 'bg-accent text-white'
+                          : 'bg-surface-elevated text-ink-secondary hover:text-ink'
                       }`}
                     >
                       {s.label}
@@ -447,8 +454,8 @@ export function CaptureModal({
               </div>
 
               {/* Quick sample buttons */}
-              <div className="border-t border-white/8 pt-4">
-                <p className="mb-2 text-xs text-[#78738B]">快捷试试典型消息</p>
+              <div className="border-t border-line pt-4">
+                <p className="mb-2 text-xs text-ink-muted">快捷试试典型消息</p>
                 <div className="flex flex-wrap gap-2">
                   {(['pickup_parcel', 'train', 'ride', 'queue', 'urgent'] as SparkCategory[]).map(
                     (cat) => (
@@ -456,7 +463,7 @@ export function CaptureModal({
                         key={cat}
                         type="button"
                         onClick={() => setText(SCENE_MAP[cat].sampleInput)}
-                        className="h-8 rounded-lg bg-[#1C1A29] border border-white/8 px-3 text-xs text-[#C9C5DA] hover:border-[#6F68F5]/50 hover:text-white transition-colors whitespace-nowrap"
+                        className="h-8 rounded-lg bg-surface-elevated border border-line px-3 text-xs text-ink-secondary hover:border-accent/50 hover:text-ink transition-colors whitespace-nowrap"
                       >
                         {SCENE_MAP[cat].label}示例
                       </button>
@@ -468,20 +475,20 @@ export function CaptureModal({
           ) : (
             <div className="space-y-4">
               {transcript && (
-                <div className="rounded-2xl bg-[#0D0C14] border border-white/8 p-3.5">
-                  <p className="text-xs text-[#78738B]">语音转写结果</p>
-                  <p className="mt-1 text-sm text-[#D6D2E6]">{transcript}</p>
+                <div className="rounded-2xl bg-surface-subtle border border-line p-3.5">
+                  <p className="text-xs text-ink-muted">语音转写结果</p>
+                  <p className="mt-1 text-sm text-ink">{transcript}</p>
                 </div>
               )}
 
               <div className="flex items-center justify-between">
-                <p className="text-sm font-medium text-[#F4F3F8]">
+                <p className="text-sm font-medium text-ink">
                   共识别出 {candidates.length} 条卡片，确认后保存
                 </p>
                 <button
                   type="button"
                   onClick={() => setCandidates([])}
-                  className="text-xs font-medium text-[#A29DB6] hover:text-white"
+                  className="text-xs font-medium text-ink-secondary hover:text-ink"
                 >
                   返回修改输入
                 </button>
@@ -492,8 +499,8 @@ export function CaptureModal({
                   key={cand.tempId}
                   className={`rounded-2xl border p-4 transition-colors ${
                     cand.selected
-                      ? 'bg-[#1C1A29] border-[#6F68F5]/45'
-                      : 'bg-[#12101B] border-white/6 opacity-60'
+                      ? 'bg-surface-elevated border-accent/45'
+                      : 'bg-surface-subtle border-line opacity-60'
                   }`}
                 >
                   <div className="flex items-start gap-3">
@@ -504,8 +511,8 @@ export function CaptureModal({
                       }
                       className={`mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition-colors ${
                         cand.selected
-                          ? 'bg-[#6F68F5] border-[#6F68F5] text-white'
-                          : 'border-white/25 text-transparent'
+                          ? 'bg-accent border-accent text-white'
+                          : 'border-line-strong text-transparent'
                       }`}
                       aria-label={cand.selected ? '取消选中' : '选中'}
                     >
@@ -521,7 +528,7 @@ export function CaptureModal({
                               category: e.target.value as SparkCategory,
                             })
                           }
-                          className="h-8 rounded-lg bg-[#0D0C14] border border-white/10 px-2 text-xs text-[#E4E1F0] focus:border-[#6F68F5] focus:outline-none"
+                          className="h-8 rounded-lg bg-surface border border-line px-2 text-xs text-ink focus:border-accent focus:outline-none"
                         >
                           {SCENES.map((s) => (
                             <option key={s.category} value={s.category}>
@@ -536,8 +543,8 @@ export function CaptureModal({
                           }
                           className={`h-8 rounded-lg px-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
                             cand.pinned
-                              ? 'bg-[#6F68F5]/20 text-[#9B95FF]'
-                              : 'bg-white/6 text-[#9B97AE] hover:text-white'
+                              ? 'bg-accent/15 text-accent'
+                              : 'bg-surface border border-line text-ink-secondary hover:text-ink'
                           }`}
                         >
                           {cand.pinned ? '已置顶速览' : '置顶到速览'}
@@ -550,7 +557,7 @@ export function CaptureModal({
                         onChange={(e) =>
                           updateCandidate(cand.tempId, { title: e.target.value })
                         }
-                        className="w-full rounded-lg bg-[#0D0C14] border border-white/10 px-3 py-1.5 text-sm font-medium text-[#F4F3F8] focus:border-[#6F68F5] focus:outline-none"
+                        className="w-full rounded-lg bg-surface border border-line px-3 py-1.5 text-sm font-medium text-ink focus:border-accent focus:outline-none"
                       />
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -561,7 +568,7 @@ export function CaptureModal({
                           onChange={(e) =>
                             updateCandidate(cand.tempId, { primaryCode: e.target.value })
                           }
-                          className="w-full rounded-lg bg-[#0D0C14] border border-white/8 px-3 py-1.5 font-mono text-xs text-[#F4F3F8] placeholder:text-[#6B6680] focus:border-[#6F68F5] focus:outline-none"
+                          className="w-full rounded-lg bg-surface border border-line px-3 py-1.5 font-mono text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
                         />
                         <input
                           type="text"
@@ -570,11 +577,11 @@ export function CaptureModal({
                           onChange={(e) =>
                             updateCandidate(cand.tempId, { timeText: e.target.value })
                           }
-                          className="w-full rounded-lg bg-[#0D0C14] border border-white/8 px-3 py-1.5 text-xs text-[#F4F3F8] placeholder:text-[#6B6680] focus:border-[#6F68F5] focus:outline-none"
+                          className="w-full rounded-lg bg-surface border border-line px-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
                         />
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9B97AE]">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-secondary">
                         {cand.provider && <span>{cand.provider}</span>}
                         {cand.location && (
                           <>
@@ -597,21 +604,21 @@ export function CaptureModal({
           )}
 
           {error && (
-            <div className="rounded-xl bg-[#FF7575]/12 border border-[#FF7575]/30 px-4 py-3 text-xs leading-relaxed text-[#FFA3A3]">
+            <div className="rounded-xl bg-rose-500/12 border border-rose-500/30 px-4 py-3 text-xs leading-relaxed text-rose-600 dark:text-[#FFA3A3]">
               {error}
             </div>
           )}
         </div>
 
         {/* Footer Actions */}
-        <div className="border-t border-white/8 bg-[#12101B] px-5 py-4 pb-safe sm:px-6">
+        <div className="border-t border-line bg-surface px-5 py-4 pb-safe sm:px-6">
           {candidates.length === 0 ? (
             <div className="flex items-center gap-3">
               {(text || imageDataUrl || audioBase64) && (
                 <button
                   type="button"
                   onClick={clearAllInputs}
-                  className="h-11 rounded-xl bg-white/8 px-4 text-sm font-medium text-[#A29DB6] hover:bg-white/12 hover:text-white transition-colors whitespace-nowrap"
+                  className="h-11 rounded-xl bg-surface-elevated border border-line px-4 text-sm font-medium text-ink-secondary hover:text-ink transition-colors whitespace-nowrap"
                 >
                   清空
                 </button>
@@ -620,7 +627,7 @@ export function CaptureModal({
                 type="button"
                 disabled={isAnalyzing}
                 onClick={handleAnalyze}
-                className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#6F68F5] px-5 text-sm font-semibold text-white hover:bg-[#7E77FA] disabled:opacity-60 transition-colors whitespace-nowrap"
+                className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-60 transition-colors whitespace-nowrap"
               >
                 {isAnalyzing ? (
                   <>
@@ -640,7 +647,7 @@ export function CaptureModal({
               type="button"
               disabled={isSaving}
               onClick={handleSaveSelected}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#6F68F5] px-5 text-sm font-semibold text-white hover:bg-[#7E77FA] disabled:opacity-60 transition-colors whitespace-nowrap"
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-60 transition-colors whitespace-nowrap"
             >
               {isSaving ? (
                 <>

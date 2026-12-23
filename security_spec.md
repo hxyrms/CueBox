@@ -1,4 +1,4 @@
-# RemSpark Security Specification
+# CueBox Security Specification
 
 ## 1. Data Invariants
 - All user records (`profile`, `sparks`, `focusSessions`, `reviews`) are isolated under `/users/{userId}/...`.
