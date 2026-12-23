@@ -738,7 +738,7 @@ function AppShell() {
             className="inline-flex h-9 lg:h-10 shrink-0 items-center gap-1.5 rounded-xl bg-accent px-4 text-xs sm:text-sm font-medium text-white hover:bg-accent-hover active:scale-[0.98] transition-all whitespace-nowrap"
           >
             <Plus size={16} />
-            新建 / 识别
+            AI 识别
           </button>
         </div>
       </header>
