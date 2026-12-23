@@ -679,7 +679,7 @@ function AppShell() {
             className="inline-flex h-9 lg:h-10 shrink-0 items-center gap-1.5 rounded-xl bg-accent px-4 text-xs sm:text-sm font-medium text-white hover:bg-accent-hover active:scale-[0.98] transition-all whitespace-nowrap"
           >
             <Plus size={16} />
-            AI 识别
+            新建 / 识别
           </button>
         </div>
       </header>
@@ -783,7 +783,7 @@ function AppShell() {
                       className="flex h-12 flex-1 items-center gap-3 rounded-2xl bg-surface-subtle border border-line px-4 text-left text-sm text-ink-muted hover:border-accent/45 hover:text-ink-secondary transition-colors"
                     >
                       <Plus size={18} className="text-accent shrink-0" />
-                      <span className="truncate">粘贴快递短信、日程消息、截图或语音，交给 AI 识别…</span>
+                      <span className="truncate">输入待办、取件码、日程或粘贴截图，支持手动新建与 AI 识别…</span>
                     </button>
                     <div className="relative sm:w-64">
                       <Search
@@ -843,7 +843,7 @@ function AppShell() {
                     <div className="rounded-3xl bg-surface border border-line px-6 py-14 text-center">
                       <p className="text-base font-semibold text-ink">当前筛选下暂无卡片</p>
                       <p className="mt-1.5 text-sm text-ink-secondary">
-                        点击右上角「AI 识别」，随时粘贴一条短信、截图或语音
+                        点击右上角「新建 / 识别」，随时手动录入或 AI 识别短信截图
                       </p>
                       <button
                         type="button"
@@ -856,7 +856,7 @@ function AppShell() {
                         className="mt-5 inline-flex h-10 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-medium text-white hover:bg-accent-hover transition-colors"
                       >
                         <Plus size={16} />
-                        开始 AI 识别
+                        新建卡片
                       </button>
                     </div>
                   ) : (
@@ -1011,7 +1011,7 @@ function AppShell() {
                   <div className="rounded-3xl bg-surface border border-line px-6 py-14 text-center">
                     <p className="text-base font-semibold text-ink">暂无待办或日程</p>
                     <p className="mt-1.5 text-sm text-ink-secondary">
-                      点击「AI 识别」粘贴一条会议消息或待办描述，自动拆解归档
+                      点击「新建 / 识别」直接添加待办，或粘贴消息交给 AI 拆解
                     </p>
                     <button
                       type="button"
@@ -1076,7 +1076,7 @@ function AppShell() {
         type="button"
         onClick={() => handleOpenCapture()}
         className="fixed bottom-24 right-4 z-30 flex h-13 w-13 items-center justify-center rounded-full bg-accent text-white shadow-lg hover:bg-accent-hover active:scale-95 transition-all lg:hidden"
-        aria-label="快速 AI 识别"
+        aria-label="快速新建或 AI 识别"
       >
         <Sparkles size={21} />
       </button>
